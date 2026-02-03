@@ -36,7 +36,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
 
   static const int _maxLength = 200;
 
-  final Set<String> _ops = const {'+', '-', '*', '/'};
+  final Set<String> _ops = const {'+', '-', '*', '/', '%'};
 
   bool _isOperator(String s) => _ops.contains(s);
 
@@ -72,6 +72,16 @@ class _CalculatorPageState extends State<CalculatorPage> {
 
       if (value == '=') {
         _evaluate();
+        return;
+      }
+
+      if (value == 'x²') {
+        _handleSquare();
+        return;
+      }
+
+      if (value == '√') {
+        _handleSquareRoot();
         return;
       }
 
@@ -116,6 +126,22 @@ class _CalculatorPageState extends State<CalculatorPage> {
     _accumulator = _formatDisplay(_expr);
     _result = '';
     _justEvaluated = false;
+  }
+
+  void _handleSquare() {
+    if (_expr.isEmpty) return;
+    final lc = _lastChar()!;
+    if (lc == '(' || _isOperator(lc) || lc == '.') return;
+    _expr = '($_expr)^2';
+    _accumulator = _formatDisplay(_expr);
+  }
+
+  void _handleSquareRoot() {
+    if (_expr.isEmpty) return;
+    final lc = _lastChar()!;
+    if (lc == '(' || _isOperator(lc) || lc == '.') return;
+    _expr = 'sqrt($_expr)';
+    _accumulator = _formatDisplay(_expr);
   }
 
   void _handleOperator(String op) {
@@ -227,7 +253,24 @@ class _CalculatorPageState extends State<CalculatorPage> {
     }
 
     try {
-      final expression = Expression.parse(_expr);
+      // Handle custom operations: sqrt and ^2
+      String processedExpr = _expr;
+      
+      // Replace sqrt(x) with sqrt function calls
+      final sqrtRegex = RegExp(r'sqrt\(([^)]+)\)');
+      processedExpr = processedExpr.replaceAllMapped(sqrtRegex, (match) {
+        final innerExpr = match.group(1)!;
+        return '(($innerExpr)^0.5)';
+      });
+      
+      // Replace x^2 with x*x
+      processedExpr = processedExpr.replaceAll('^2', '*')
+          .replaceAllMapped(RegExp(r'\(([^)]+)\)\*'), (m) {
+        final expr = m.group(1)!;
+        return '(($expr)*($expr))';
+      });
+      
+      final expression = Expression.parse(processedExpr);
       final evaluator = const ExpressionEvaluator();
       final dynamic evalResult = evaluator.eval(expression, {});
 
@@ -374,8 +417,16 @@ class _CalculatorPageState extends State<CalculatorPage> {
                       children: [
                         Expanded(child: _buildButton('C', bgColor: Colors.red[200], fgColor: Colors.black)),
                         Expanded(child: _buildButton('DEL', bgColor: Colors.red[100], fgColor: Colors.black)),
+                        Expanded(child: _buildButton('√', bgColor: Colors.deepPurple[100], fgColor: Colors.black)),
+                        Expanded(child: _buildButton('x²', bgColor: Colors.deepPurple[100], fgColor: Colors.black)),
+                      ],
+                    ),
+                    Row(
+                      children: [
                         Expanded(child: _buildButton('(', bgColor: Colors.indigo[100], fgColor: Colors.black)),
                         Expanded(child: _buildButton(')', bgColor: Colors.indigo[100], fgColor: Colors.black)),
+                        Expanded(child: _buildButton('%', bgColor: opBg, fgColor: opFg)),
+                        Expanded(flex: 0, child: SizedBox.shrink()),
                       ],
                     ),
                   ]
